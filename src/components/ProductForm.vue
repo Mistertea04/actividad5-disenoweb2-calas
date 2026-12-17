@@ -1,14 +1,14 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue';
 
 const props = defineProps({
   product: {
     type: Object,
     default: null,
   },
-})
+});
 
-const emit = defineEmits(['save', 'cancel'])
+const emit = defineEmits(['save', 'cancel']);
 
 const categoriasSugeridas = [
   'Laptops',
@@ -17,7 +17,7 @@ const categoriasSugeridas = [
   'Almacenamiento',
   'Componentes',
   'Accesorios',
-]
+];
 
 const createEmptyForm = () => ({
   nombre: '',
@@ -27,87 +27,87 @@ const createEmptyForm = () => ({
   stock: '',
   stockMinimo: '2',
   stockObjetivo: '10',
-})
+});
 
-const form = reactive(createEmptyForm())
-const errors = reactive({})
-const submitted = ref(false)
+const form = reactive(createEmptyForm());
+const errors = reactive({});
+const submitted = ref(false);
 
-const isEditing = computed(() => Boolean(props.product))
+const isEditing = computed(() => Boolean(props.product));
 
 function clearErrors() {
   Object.keys(errors).forEach((key) => {
-    delete errors[key]
-  })
+    delete errors[key];
+  });
 }
 
 function validarEnteroNoNegativo(valor, campo, nombre) {
   if (valor === '' || valor === null) {
-    errors[campo] = `El ${nombre} es obligatorio.`
-    return null
+    errors[campo] = `El ${nombre} es obligatorio.`;
+    return null;
   }
 
-  const numero = Number(valor)
-  if (!Number.isFinite(numero) || !Number.isInteger(numero)) {
-    errors[campo] = `El ${nombre} debe ser un número entero.`
-    return null
+  const numero = Number(valor);
+  if (!Number.isFinite(numero) || !Number.isSafeInteger(numero)) {
+    errors[campo] = `El ${nombre} debe ser un número entero.`;
+    return null;
   }
 
   if (numero < 0) {
-    errors[campo] = `El ${nombre} no puede ser negativo.`
-    return null
+    errors[campo] = `El ${nombre} no puede ser negativo.`;
+    return null;
   }
 
-  return numero
+  return numero;
 }
 
 function validate() {
-  clearErrors()
+  clearErrors();
 
-  const nombre = form.nombre.trim()
-  const categoria = form.categoria.trim()
+  const nombre = form.nombre.trim();
+  const categoria = form.categoria.trim();
 
   if (!nombre) {
-    errors.nombre = 'El nombre es obligatorio.'
+    errors.nombre = 'El nombre es obligatorio.';
   } else if (nombre.length > 80) {
-    errors.nombre = 'El nombre no puede superar los 80 caracteres.'
+    errors.nombre = 'El nombre no puede superar los 80 caracteres.';
   }
 
   if (!categoria) {
-    errors.categoria = 'La categoría es obligatoria.'
+    errors.categoria = 'La categoría es obligatoria.';
   } else if (categoria.length > 40) {
-    errors.categoria = 'La categoría no puede superar los 40 caracteres.'
+    errors.categoria = 'La categoría no puede superar los 40 caracteres.';
   }
 
   if (form.precio === '' || form.precio === null) {
-    errors.precio = 'Indica el precio.'
+    errors.precio = 'Indica el precio.';
   } else {
-    const precio = Number(form.precio)
+    const precio = Number(form.precio);
     if (!Number.isFinite(precio)) {
-      errors.precio = 'El precio debe ser un número.'
+      errors.precio = 'El precio debe ser un número.';
     } else if (precio < 0) {
-      errors.precio = 'El precio no puede ser negativo.'
+      errors.precio = 'El precio no puede ser negativo.';
     }
   }
 
-  const stock = validarEnteroNoNegativo(form.stock, 'stock', 'stock')
-  const stockMinimo = validarEnteroNoNegativo(form.stockMinimo, 'stockMinimo', 'stock mínimo')
+  const stock = validarEnteroNoNegativo(form.stock, 'stock', 'stock');
+  const stockMinimo = validarEnteroNoNegativo(form.stockMinimo, 'stockMinimo', 'stock mínimo');
   const stockObjetivo = validarEnteroNoNegativo(
     form.stockObjetivo,
     'stockObjetivo',
-    'stock objetivo',
-  )
+    'stock objetivo'
+  );
 
   if (stockObjetivo !== null && stockMinimo !== null && stockObjetivo < stockMinimo) {
-    errors.stockObjetivo = 'El stock objetivo debe ser mayor o igual que el stock mínimo.'
+    errors.stockObjetivo = 'El stock objetivo debe ser mayor o igual que el stock mínimo.';
   }
 
-  return Object.keys(errors).length === 0
+  return Object.keys(errors).length === 0;
 }
 
 function handleSubmit() {
-  submitted.value = true
-  if (!validate()) return
+  submitted.value = true;
+  if (!validate()) return;
 
   emit('save', {
     nombre: form.nombre.trim(),
@@ -117,28 +117,28 @@ function handleSubmit() {
     stock: Number(form.stock),
     stockMinimo: Number(form.stockMinimo),
     stockObjetivo: Number(form.stockObjetivo),
-  })
+  });
 
-  submitted.value = false
-  Object.assign(form, createEmptyForm())
-  clearErrors()
+  submitted.value = false;
+  Object.assign(form, createEmptyForm());
+  clearErrors();
 }
 
 function handleInput() {
-  if (submitted.value) validate()
+  if (submitted.value) validate();
 }
 
 function handleCancel() {
-  submitted.value = false
-  clearErrors()
-  emit('cancel')
+  submitted.value = false;
+  clearErrors();
+  emit('cancel');
 }
 
 watch(
   () => props.product,
   (product) => {
-    submitted.value = false
-    clearErrors()
+    submitted.value = false;
+    clearErrors();
 
     if (product) {
       Object.assign(form, {
@@ -149,13 +149,13 @@ watch(
         stock: String(product.stock ?? ''),
         stockMinimo: String(product.stockMinimo ?? ''),
         stockObjetivo: String(product.stockObjetivo ?? ''),
-      })
+      });
     } else {
-      Object.assign(form, createEmptyForm())
+      Object.assign(form, createEmptyForm());
     }
   },
-  { immediate: true },
-)
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -198,6 +198,7 @@ watch(
         <input
           id="producto-marca"
           v-model="form.marca"
+          maxlength="60"
           type="text"
           autocomplete="off"
           placeholder="Ej. Lenovo"
@@ -278,7 +279,9 @@ watch(
     </p>
 
     <div class="form-actions">
-      <button type="submit" class="btn">{{ isEditing ? 'Guardar cambios' : 'Agregar producto' }}</button>
+      <button type="submit" class="btn">
+        {{ isEditing ? 'Guardar cambios' : 'Agregar producto' }}
+      </button>
       <button v-if="isEditing" type="button" class="btn btn--ghost" @click="handleCancel">
         Cancelar
       </button>

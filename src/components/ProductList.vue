@@ -1,196 +1,126 @@
 <script setup>
-import { formatPrice } from '../utils/format'
-
-defineProps({
-  products: {
-    type: Array,
-    required: true,
-  },
-  emptyMessage: {
-    type: String,
-    default: 'No hay productos que mostrar.',
-  },
-})
-
-const emit = defineEmits(['edit', 'remove'])
-
-function stockClass(product) {
-  if (product.stock <= 0) return 'badge--out'
-  if (product.stock <= product.stockMinimo) return 'badge--low'
-  return 'badge--ok'
+import { ref, computed } from 'vue';
+import { ArrowLeftRight, Pencil, Trash2, Plus, Search } from 'lucide-vue-next';
+import { formatPrice } from '../utils/format';
+import { order } from '../utils/inventory';
+const props = defineProps(['products']);
+const emit = defineEmits(['edit', 'remove', 'move']);
+const term = ref(''),
+  category = ref(''),
+  state = ref(''),
+  selected = ref(null),
+  dialog = ref(null),
+  units = ref(1),
+  sign = ref(1);
+const status = (p) => (!p.stock ? 'Agotado' : p.stock <= p.stockMinimo ? 'Stock bajo' : 'En stock');
+const rows = computed(() =>
+  props.products.filter(
+    (p) =>
+      (!category.value || category.value === p.categoria) &&
+      (!state.value || status(p) === state.value) &&
+      [p.nombre, p.categoria, p.marca]
+        .join(' ')
+        .toLowerCase()
+        .includes(term.value.trim().toLowerCase())
+  )
+);
+function start(p) {
+  selected.value = p;
+  units.value = order(p) || 1;
+  sign.value = 1;
+  dialog.value.showModal();
 }
-
-function stockLabel(product) {
-  if (product.stock <= 0) return 'Agotado'
-  if (product.stock <= product.stockMinimo) return 'Bajo mínimo'
-  return 'En stock'
+function apply() {
+  emit('move', selected.value, sign.value * units.value);
+  dialog.value.close();
 }
 </script>
-
 <template>
-  <div v-if="products.length === 0" class="empty">
-    <p>{{ emptyMessage }}</p>
-  </div>
-
-  <div v-else class="table-wrapper">
-    <table>
-      <caption class="sr-only">
-        Listado de productos de computación
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Producto</th>
-          <th scope="col">Categoría</th>
-          <th scope="col" class="num">Precio</th>
-          <th scope="col" class="num">Stock</th>
-          <th scope="col" class="actions-head">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="product in products" :key="product.id">
-          <td>
-            <span class="nombre">{{ product.nombre }}</span>
-            <span class="marca">{{ product.marca || 'Sin marca' }}</span>
-          </td>
-          <td>{{ product.categoria }}</td>
-          <td class="num">{{ formatPrice(product.precio) }}</td>
-          <td class="num">
-            <span class="stock">
-              <strong>{{ product.stock }}</strong>
-              <span class="badge" :class="stockClass(product)">{{ stockLabel(product) }}</span>
-            </span>
-            <span class="reorder">
-              mín. {{ product.stockMinimo }} · obj. {{ product.stockObjetivo }}
-            </span>
-          </td>
-          <td>
-            <div class="actions">
-              <button type="button" class="btn btn--ghost btn--sm" @click="emit('edit', product)">
-                Editar
-              </button>
-              <button type="button" class="btn btn--danger btn--sm" @click="emit('remove', product)">
-                Eliminar
-              </button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <article>
+    <div class="filters">
+      <label
+        ><Search /><input
+          type="search"
+          v-model="term"
+          aria-label="Buscar"
+          placeholder="Buscar producto o marca"
+      /></label>
+      <select v-model="category" aria-label="Categoría">
+        <option value="">Todas las categorías</option>
+        <option v-for="c in new Set(products.map((p) => p.categoria))" :key="c">{{ c }}</option>
+      </select>
+      <select v-model="state" aria-label="Estado">
+        <option value="">Todos los estados</option>
+        <option>En stock</option>
+        <option>Stock bajo</option>
+        <option>Agotado</option>
+      </select>
+      <a class="primary" href="#agregar"><Plus />Agregar producto</a>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Precio</th>
+            <th>Existencias</th>
+            <th>Comprar</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="p in rows" :key="p.id">
+            <td>
+              <b>{{ p.nombre }}</b
+              ><small>{{ p.marca }}</small>
+            </td>
+            <td>{{ p.categoria }}</td>
+            <td>{{ formatPrice(p.precio) }}</td>
+            <td>
+              {{ p.stock }}
+              <span class="tag" :class="{ red: !p.stock, green: p.stock > p.stockMinimo }">{{
+                status(p)
+              }}</span
+              ><small>Mín. {{ p.stockMinimo }} · Obj. {{ p.stockObjetivo }}</small>
+            </td>
+            <td>{{ order(p) }} uds.</td>
+            <td>
+              <div class="actions">
+                <button title="Registrar movimiento" @click="start(p)"><ArrowLeftRight /></button
+                ><button title="Editar" @click="emit('edit', p)"><Pencil /></button
+                ><button title="Eliminar" @click="emit('remove', p)"><Trash2 /></button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" v-if="!rows.length">No hay productos para mostrar.</p>
+  </article>
+  <dialog ref="dialog">
+    <form v-if="selected" @submit.prevent="apply">
+      <h2>{{ selected.nombre }}</h2>
+      <p>Disponibles · {{ selected.stock }}</p>
+      <select v-model="sign" aria-label="Movimiento">
+        <option :value="1">Entrada</option>
+        <option :value="-1">Salida</option>
+      </select>
+      <label
+        >Unidades
+        <input
+          type="number"
+          required
+          min="1"
+          :max="sign < 0 ? selected.stock : undefined"
+          step="1"
+          v-model.number="units"
+      /></label>
+      <p>Saldo previsto · {{ selected.stock + sign * units }}</p>
+      <div class="actions">
+        <button type="button" @click="dialog.close()">Cancelar</button
+        ><button class="primary">Registrar</button>
+      </div>
+    </form>
+  </dialog>
 </template>
-
-<style scoped>
-.empty {
-  padding: 2.5rem 1rem;
-  text-align: center;
-  color: var(--text);
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  background: var(--surface-alt);
-}
-
-.table-wrapper {
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-th {
-  padding: 0.65rem 0.85rem;
-  text-align: left;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text);
-  background: var(--surface-alt);
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-td {
-  padding: 0.7rem 0.85rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-tbody tr:last-child td {
-  border-bottom: none;
-}
-
-tbody tr:hover {
-  background: var(--accent-bg);
-}
-
-.num {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.actions-head {
-  text-align: right;
-}
-
-.nombre {
-  display: block;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.marca {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--text);
-}
-
-.stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.reorder {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.72rem;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.badge {
-  display: inline-block;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.badge--ok {
-  color: var(--success);
-  background: var(--success-bg);
-}
-
-.badge--low {
-  color: var(--warning);
-  background: var(--warning-bg);
-}
-
-.badge--out {
-  color: var(--danger);
-  background: var(--danger-bg);
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.35rem;
-}
-</style>
