@@ -1219,3 +1219,46 @@ legend,
 #app {
   display: contents;
 }
+/* Identidad visual compartida con el inventario */
+body {
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+}
+:root:not([data-theme='dark']) {
+  --sky: #f7f9fc;
+  --ink: #16263b;
+  --soft: #eff4f7;
+  --muted: #57687e;
+  --line: #e0e8ef;
+  --tint: #e0f6ef;
+  --action: #007b6c;
+  --on: white;
+}
+:root[data-theme='dark'] {
+  --sky: #101b2a;
+  --paper: #152131;
+  --soft: #203044;
+  --side: #152131;
+  --ink: #eef7ff;
+  --line: #34465b;
+  --tint: #103c3b;
+}
+#welcome h1 {
+  font:
+    800 clamp(22px, 5vw, 33px) / 1.25 'Manrope Variable',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.8px;
+}
+.user .text {
+  font-weight: 550;
+}
+#composer {
+  box-shadow: 0 6px 22px #102f4a0a;
+}
+#ideas button {
+  font-weight: 650;
+}
+#sendBtn:not(.cancel):not(.stop) {
+  background: var(--action);
+  color: var(--on);
+}

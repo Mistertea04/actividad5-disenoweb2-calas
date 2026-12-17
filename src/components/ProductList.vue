@@ -3,11 +3,18 @@ import { ref, computed } from 'vue';
 import { ArrowLeftRight, Pencil, Trash2, Plus, Search } from 'lucide-vue-next';
 import { formatPrice } from '../utils/format';
 import { order } from '../utils/inventory';
-const props = defineProps(['products']);
+import ProductArt from './ProductArt.vue';
+const props = defineProps(['products', 'filter']);
+const filters = {
+  disponibles: 'En stock',
+  bajo: 'Stock bajo',
+  agotados: 'Agotado',
+  reponer: 'Por reponer',
+};
 const emit = defineEmits(['edit', 'remove', 'move']);
 const term = ref(''),
   category = ref(''),
-  state = ref(''),
+  state = ref(filters[props.filter] || ''),
   selected = ref(null),
   dialog = ref(null),
   units = ref(1),
@@ -17,13 +24,17 @@ const rows = computed(() =>
   props.products.filter(
     (p) =>
       (!category.value || category.value === p.categoria) &&
-      (!state.value || status(p) === state.value) &&
+      (!state.value ||
+        (state.value === 'Por reponer' ? order(p) > 0 : status(p) === state.value)) &&
       [p.nombre, p.categoria, p.marca]
         .join(' ')
         .toLowerCase()
         .includes(term.value.trim().toLowerCase())
   )
 );
+function routeAll() {
+  if (props.filter) location.hash = 'productos';
+}
 function start(p) {
   selected.value = p;
   units.value = order(p) || 1;
@@ -36,7 +47,7 @@ function apply() {
 }
 </script>
 <template>
-  <article>
+  <article class="catalog">
     <div class="filters">
       <label
         ><Search /><input
@@ -54,6 +65,7 @@ function apply() {
         <option>En stock</option>
         <option>Stock bajo</option>
         <option>Agotado</option>
+        <option>Por reponer</option>
       </select>
       <a class="primary" href="#agregar"><Plus />Agregar producto</a>
     </div>
@@ -72,19 +84,24 @@ function apply() {
         <tbody>
           <tr v-for="p in rows" :key="p.id">
             <td>
-              <b>{{ p.nombre }}</b
-              ><small>{{ p.marca }}</small>
+              <div class="product">
+                <ProductArt :item="p" />
+                <div>
+                  <b>{{ p.nombre }}</b
+                  ><small>{{ p.marca }}</small>
+                </div>
+              </div>
             </td>
-            <td>{{ p.categoria }}</td>
-            <td>{{ formatPrice(p.precio) }}</td>
-            <td>
+            <td data-label="Categoría">{{ p.categoria }}</td>
+            <td data-label="Precio">{{ formatPrice(p.precio) }}</td>
+            <td data-label="Existencias">
               {{ p.stock }}
               <span class="tag" :class="{ red: !p.stock, green: p.stock > p.stockMinimo }">{{
                 status(p)
               }}</span
               ><small>Mín. {{ p.stockMinimo }} · Obj. {{ p.stockObjetivo }}</small>
             </td>
-            <td>{{ order(p) }} uds.</td>
+            <td data-label="Comprar">{{ order(p) }} uds.</td>
             <td>
               <div class="actions">
                 <button title="Registrar movimiento" @click="start(p)"><ArrowLeftRight /></button
@@ -97,6 +114,20 @@ function apply() {
       </table>
     </div>
     <p class="empty" v-if="!rows.length">No hay productos para mostrar.</p>
+    <div class="matches">
+      <small>{{ rows.length }} de {{ products.length }} productos</small
+      ><button
+        v-if="term || state || category"
+        @click="
+          term = '';
+          state = '';
+          category = '';
+          routeAll();
+        "
+      >
+        Limpiar filtros
+      </button>
+    </div>
   </article>
   <dialog ref="dialog">
     <form v-if="selected" @submit.prevent="apply">

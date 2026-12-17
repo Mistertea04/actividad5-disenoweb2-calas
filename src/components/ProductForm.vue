@@ -161,6 +161,7 @@ watch(
 <template>
   <form class="product-form" novalidate @submit.prevent="handleSubmit" @input="handleInput">
     <div class="form-grid">
+      <h2 class="field--full">Datos del producto</h2>
       <div class="field field--full" :class="{ 'field--invalid': errors.nombre }">
         <label for="producto-nombre">Nombre <span class="required">*</span></label>
         <input
@@ -205,6 +206,7 @@ watch(
         />
       </div>
 
+      <h2 class="field--full">Precio y existencias</h2>
       <div class="field" :class="{ 'field--invalid': errors.precio }">
         <label for="producto-precio">Precio <span class="required">*</span></label>
         <input

@@ -15,6 +15,7 @@ const frame = ref(null),
   busy = ref(false),
   result = ref(null),
   error = ref('');
+const positioned = ref(false);
 const width = ref(innerWidth),
   height = ref(innerHeight),
   x = ref(innerWidth - 85),
@@ -24,13 +25,15 @@ let cache,
   moved = false,
   version = 0;
 function place(a, b) {
+  positioned.value = true;
   x.value = Math.max(8, Math.min(width.value - 64, a));
   y.value = Math.max(8, Math.min(height.value - 64, b));
 }
 function resize() {
+  if (innerWidth < 100 || innerHeight < 100) return;
   width.value = innerWidth;
   height.value = innerHeight;
-  place(x.value, y.value);
+  if (positioned.value) place(x.value, y.value);
 }
 addEventListener('resize', resize);
 onUnmounted(() => {
@@ -38,6 +41,9 @@ onUnmounted(() => {
   delete window.datosInventario;
 });
 function down(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  x.value = rect.left;
+  y.value = rect.top;
   moved = false;
   drag = [e.clientX - x.value, e.clientY - y.value];
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -155,7 +161,7 @@ defineExpose({ run });
     class="bot"
     aria-label="Asistente de inventario"
     title="Abrir chat · Arrastra para mover"
-    :style="{ left: x + 'px', top: y + 'px' }"
+    :style="positioned ? { left: x + 'px', top: y + 'px' } : { right: '24px', bottom: '24px' }"
     @pointerdown="down"
     @pointermove="motion"
     @pointerup="drag = null"
@@ -170,7 +176,7 @@ defineExpose({ run });
   </button>
   <aside v-if="bubble" class="bubble" :style="position" aria-live="polite">
     <header>
-      <b>Asistente de compras</b
+      <Bot /><b>Asistente de compras</b
       ><button aria-label="Cerrar sugerencias" @click="bubble = false"><X /></button>
     </header>
     <p v-if="busy" class="typing">Analizando existencias <span>•••</span></p>
@@ -189,7 +195,7 @@ defineExpose({ run });
   </aside>
   <section v-if="mounted" v-show="chat" class="chat" :class="{ large }">
     <header>
-      <b>Nexo · Asistente local</b
+      <Bot /><b>Nexo · Asistente local</b
       ><button @click="large = !large" aria-label="Cambiar tamaño">
         <Minimize2 v-if="large" /><Maximize2 v-else /></button
       ><button aria-label="Cerrar chat" @click="toggle"><X /></button>

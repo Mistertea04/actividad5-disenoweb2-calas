@@ -6,6 +6,12 @@ Diseño Web II · Actividad 5 · Brian Calas
 
 ![Vista de inicio](docs/inicio.png)
 
+## Interfaz
+
+Las tarjetas de Inicio y el gráfico enlazan con las vistas correspondientes. Pulsa un estado para filtrar el catálogo. En pantallas pequeñas, cada ficha reúne el producto y sus acciones. El botón de la luna o el sol alterna el tema del inventario y del asistente. La preferencia se conserva en el navegador. La fuente Manrope, los iconos de Lucide y las ilustraciones SVG se incluyen en la compilación.
+
+[Modo oscuro](docs/dark.png) · [Vista móvil](docs/movil.png) · [Catálogo](docs/tabla.png)
+
 ## Punto de partida
 
 Se amplió el proyecto local inventario-computacion en Vue 3 y se integró la copia proporcionada de [Ollama Chat App](https://github.com/isaaclins/ollama-chat-app), basada en Express y Vue. La primera revisión del historial conserva los componentes originales del inventario. No se indicó un repositorio remoto para ese CRUD. La referencia más cercana de la consigna es la opción B de chat. El código reutilizado conserva [su licencia MIT](LICENSE-ollama-chat).
@@ -46,6 +52,3 @@ Los productos y movimientos se guardan en localStorage. No hay sincronización e
 ## ODS 8 · Trabajo decente y crecimiento económico
 
 El cálculo de reposición permite a un comercio estimar el dinero necesario para cubrir faltantes antes de comprometer una compra. La inferencia local evita cargos por consulta y permite trabajar con el catálogo en el propio equipo. Configurar un modelo, interpretar sus resultados y comprobar sus límites desarrolla competencias digitales aplicables a pequeños negocios.
-
-
-

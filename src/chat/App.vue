@@ -85,6 +85,14 @@ function aplicarTema() {
 }
 aplicarTema();
 
+function syncTheme(event) {
+  if (event.key === 'apariencia') {
+    modoTema.value = event.newValue || 'auto';
+    aplicarTema();
+  }
+}
+onMounted(() => window.addEventListener('storage', syncTheme));
+onUnmounted(() => window.removeEventListener('storage', syncTheme));
 function cambiarTema(modo) {
   modoTema.value = modo;
   localStorage.setItem('apariencia', modo);
