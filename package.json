@@ -1,0 +1,47 @@
+{
+  "name": "inventario-computacion",
+  "version": "1.0.0",
+  "description": "Inventario de computación con Ollama",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "npm run build && node server.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test",
+    "dev": "vite",
+    "dev:server": "nodemon server.js",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "server": "node server.js"
+  },
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "express": "^4.18.2",
+    "fflate": "^0.8.4",
+    "http-proxy-middleware": "^2.0.6",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "lucide-vue-next": "^1.0.0",
+    "node-fetch": "^3.3.2",
+    "pdfjs-dist": "^5.7.284",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "nodemon": "^3.0.3",
+    "prettier": "^3.2.5",
+    "vite": "^6.4.6"
+  },
+  "keywords": [
+    "ollama",
+    "chat",
+    "llm",
+    "llava",
+    "llama3",
+    "aplicación web",
+    "inteligencia artificial",
+    "express"
+  ],
+  "license": "MIT"
+}
