@@ -4,7 +4,8 @@ import { Bot, X, Maximize2, Minimize2, MessageCircle } from 'lucide-vue-next';
 import { analyze } from '../services/recomendaciones';
 import { summary, order } from '../utils/inventory';
 import { formatPrice } from '../utils/format';
-const props = defineProps(['items']),
+import { movementContext } from '../utils/movements';
+const props = defineProps(['items', 'moves']),
   emit = defineEmits(['busy']);
 const frame = ref(null),
   chat = ref(false),
@@ -65,6 +66,8 @@ const position = computed(() => {
 });
 // Limita el contexto según la potencia y prioriza los productos mencionados.
 window.datosInventario = (text, ctx) => {
+  const history = movementContext(text, props.moves, props.items);
+  if (history) return history;
   const { need, ...totals } = summary(props.items);
   // Filtrar saldos antes de la inferencia evita que un modelo pequeño confunda estados.
   if (/agotad|sin (stock|existencias)|stock cero/i.test(text)) {

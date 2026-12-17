@@ -146,5 +146,5 @@ function move(p, delta) {
     </article>
   </main>
   <div class="toast" role="status" v-if="toast">{{ toast }}</div>
-  <Assistant ref="ai" :items="products" @busy="busy = $event" />
+  <Assistant :moves="moves" ref="ai" :items="products" @busy="busy = $event" />
 </template>

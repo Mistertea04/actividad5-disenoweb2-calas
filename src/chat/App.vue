@@ -166,8 +166,12 @@ let limite = null;
 
 // El panel principal consulta el mismo perfil que el chat, incluso en modo automático.
 window.perfilInventario = () => ({ model: gestor.modeloActual, nivel: potencia.nivel });
-function contexto(texto) {
-  const datos = window.parent.datosInventario?.(texto, potencia.contexto);
+function contexto(datos) {
+  if (datos?.movimientos)
+    return (
+      'Eres el asistente de Nexo. Responde en español con los registros de Movimientos, del más reciente al más antiguo. delta es el cambio, stock el saldo posterior. El historial guarda hasta 500 registros. No inventes datos ni confundas ajustes con salidas. Muestra parcial: ' +
+      JSON.stringify(datos.movimientos)
+    );
   if (datos?.hecho)
     return (
       'Responde en español usando este dato comprobado del inventario. Conserva el nombre exacto. ' +
@@ -217,6 +221,17 @@ async function enviarMensaje() {
       historial.guardarChat(conversacionOrigen);
     }
 
+    const datos = window.parent.datosInventario?.(texto, potencia.contexto);
+    // Las consultas exactas se leen de la misma fuente que la vista Movimientos.
+    if (!fichero && datos?.respuesta) {
+      mostrarMensaje(datos.respuesta, 'bot');
+      if (conversacionOrigen) {
+        historial.titularPrimerMensaje(conversacionOrigen);
+        conversacionOrigen.messages.push({ role: 'bot', content: datos.respuesta });
+        historial.guardarChat(conversacionOrigen);
+      }
+      return;
+    }
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -224,7 +239,7 @@ async function enviarMensaje() {
         nivel: potencia.nivel,
         model: gestor.modeloActual,
         messages: [
-          { role: 'system', content: contexto(texto) },
+          { role: 'system', content: contexto(datos) },
           ...mensajes.value
             .slice(-5, -1)
             .filter((m) => m.content)
