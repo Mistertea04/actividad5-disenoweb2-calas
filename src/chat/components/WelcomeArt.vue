@@ -280,6 +280,6 @@
         />
       </g>
     </svg>
-    <h1>¿Qué tienes en mente?</h1>
+    <h1>¿Qué quieres consultar?</h1>
   </section>
 </template>

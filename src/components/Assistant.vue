@@ -18,7 +18,8 @@ const width = ref(innerWidth),
   height = ref(innerHeight),
   x = ref(innerWidth - 85),
   y = ref(innerHeight - 88);
-let drag,
+let cache,
+  drag,
   moved = false,
   version = 0;
 function place(a, b) {
@@ -65,6 +66,21 @@ const position = computed(() => {
 // Limita el contexto según la potencia y prioriza los productos mencionados.
 window.datosInventario = (text, ctx) => {
   const { need, ...totals } = summary(props.items);
+  // Filtrar saldos antes de la inferencia evita que un modelo pequeño confunda estados.
+  if (/agotad|sin (stock|existencias)|stock cero/i.test(text)) {
+    const agotados = props.items.filter((p) => p.stock === 0);
+    return {
+      hecho: agotados.length
+        ? 'Productos agotados: ' +
+          agotados
+            .slice(0, Math.max(4, Math.floor(ctx / 90)))
+            .map((p) => p.nombre)
+            .join(', ') +
+          '. Stock actual cero.'
+        : 'No hay productos agotados.',
+      total: agotados.length,
+    };
+  }
   const words = text
     .toLowerCase()
     .split(/\W+/)
@@ -88,6 +104,7 @@ watch(
   () => props.items,
   () => {
     version++;
+    cache = null;
     bubble.value = false;
     result.value = null;
   },
@@ -106,12 +123,16 @@ async function run(e, pdf) {
   const snapshot = version,
     items = JSON.parse(JSON.stringify(props.items));
   try {
-    const data = await analyze(items, frame.value?.contentWindow?.perfilInventario?.());
+    const profile = frame.value?.contentWindow?.perfilInventario?.();
+    const key = JSON.stringify(profile || localStorage.getItem('modeloActual'));
+    const data = pdf && cache?.key === key ? cache.data : await analyze(items, profile);
     if (snapshot !== version) {
       error.value = 'El inventario cambió. Vuelve a solicitar el análisis.';
       bubble.value = true;
       return;
     }
+    if (data.model) cache = { key, data };
+    else cache = null;
     result.value = data;
     if (pdf) {
       const { report } = await import('../services/report');

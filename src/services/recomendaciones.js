@@ -33,7 +33,7 @@ export async function analyze(items, profile) {
           comprar: stats.count,
         },
       }),
-      signal: AbortSignal.timeout(100000),
+      signal: AbortSignal.timeout(160000),
     });
     if (!res.ok) throw Error('No se recibió el análisis de compras.');
     const data = await res.json();
