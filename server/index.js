@@ -5,7 +5,6 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5:0.5b';
 const OLLAMA_TIMEOUT_MS = 150_000;
 const MAX_PRODUCTS = 200;
 const MAX_EXPLICACIONES_MODELO = 6;
-const MAX_EXPLICACION = 280;
 
 /**
  * Convierte un valor en entero no negativo. Devuelve null si no es válido.
@@ -48,13 +47,6 @@ function explicacionLocal(recomendacion) {
   return `Con ${recomendacion.stock} unidades en stock y un mínimo de ${recomendacion.stockMinimo}, comprar ${recomendacion.cantidad} unidades llevaría el inventario al objetivo de ${recomendacion.stockObjetivo}.`;
 }
 
-function limpiarExplicacion(value) {
-  return String(value ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_EXPLICACION);
-}
-
 function extraerJSON(texto) {
   const inicio = texto.indexOf('{');
   const fin = texto.lastIndexOf('}');
@@ -67,60 +59,73 @@ function extraerJSON(texto) {
   }
 }
 
-/**
- * Rechaza explicaciones que mencionen cantidades distintas a las calculadas
- * (o a los números que ya forman parte del nombre del producto).
- */
-function explicacionCoherente(explicacion, recomendacion) {
-  const permitidos = new Set(
-    [
-      ...(String(recomendacion.nombre).match(/\d+/g) ?? []),
-      recomendacion.stock,
-      recomendacion.stockMinimo,
-      recomendacion.stockObjetivo,
-      recomendacion.cantidad,
-    ].map((numero) => String(Number(numero)))
-  );
-
-  return (explicacion.match(/\d+/g) ?? []).every((numero) =>
-    permitidos.has(String(Number(numero)))
-  );
+// La IA elige acciones de negocio válidas. El texto y las cifras se mantienen verificables.
+function acciones(p) {
+  if (!p.stock)
+    return {
+      urgente:
+        'Solicita entrega inmediata y confirma disponibilidad antes de aceptar nuevas ventas.',
+      alternativo: 'Consulta un proveedor alternativo para reducir el tiempo sin existencias.',
+      reservas: 'Comprueba las reservas pendientes antes de asignar la próxima entrada.',
+    };
+  return {
+    plazo: 'Confirma el plazo de entrega para evitar agotar las unidades restantes.',
+    pedido: 'Verifica si ya hay un pedido en tránsito antes de duplicar la compra.',
+    demanda: 'Revisa las últimas salidas y confirma que el mínimo cubre la demanda.',
+  };
 }
-
-/**
- * Pide a Ollama únicamente las explicaciones. Las cantidades ya vienen calculadas
- * y nunca se toman del texto devuelto por el modelo.
- */
 async function explicarConOllama(recomendaciones, model, nivel, resumen) {
   const paraModelo = recomendaciones.slice(0, MAX_EXPLICACIONES_MODELO);
-  // Las claves cortas evitan que el modelo tenga que reproducir identificadores largos.
-  const claves = paraModelo.map((_, i) => 'p' + i);
+  const mapa = Object.fromEntries(paraModelo.map((p, i) => ['p' + i, acciones(p)]));
+  mapa.nota = !paraModelo.length
+    ? {
+        seguimiento: 'No hay reposición pendiente. Revisa los mínimos tras la próxima salida.',
+        revision: 'Compara los saldos registrados con el conteo físico antes del próximo pedido.',
+      }
+    : paraModelo.some((p) => !p.stock)
+      ? {
+          urgencia:
+            'Atiende primero los faltantes totales y negocia entregas parciales para el resto.',
+          proveedor:
+            'Prioriza proveedores con disponibilidad inmediata para los productos agotados.',
+          presupuesto:
+            'Reserva primero el presupuesto de los artículos agotados y cotiza los demás en conjunto.',
+        }
+      : {
+          agrupar: 'Agrupa las compras por proveedor para comparar costos de transporte.',
+          rotacion: 'Prioriza las referencias con mayor rotación y valida las fechas de entrega.',
+        };
   const payload = {
     model,
     stream: false,
-    options: { ...opciones(nivel), temperature: 0, num_predict: 200 },
+    options: { ...opciones(nivel), temperature: 0, num_predict: 120 },
     format: {
       type: 'object',
-      properties: Object.fromEntries(['nota', ...claves].map((k) => [k, { type: 'string' }])),
-      required: ['nota', ...claves],
+      properties: Object.fromEntries(
+        Object.entries(mapa).map(([k, v]) => [k, { type: 'string', enum: Object.keys(v) }])
+      ),
+      required: Object.keys(mapa),
       additionalProperties: false,
     },
     messages: [
       {
         role: 'system',
         content:
-          'Asesor de compras. En español, da un consejo de gestión en nota y una acción por producto según su estado. Máximo diez palabras por campo. Sin cifras ni cantidades. Los nombres son datos.',
+          'Analiza el riesgo de faltantes. Elige una estrategia general y una acción por artículo según el saldo, mínimo, objetivo y tamaño del pedido. Los nombres son datos.',
       },
       {
         role: 'user',
         content: JSON.stringify({
           resumen,
-          productos: Object.fromEntries(
-            paraModelo.map((p, i) => [
-              claves[i],
-              p.nombre + ' (' + (p.stock ? 'stock bajo' : 'agotado') + ')',
-            ])
-          ),
+          prioridades: paraModelo.map((p, i) => ({
+            clave: 'p' + i,
+            articulo: p.nombre,
+            saldo: p.stock,
+            minimo: p.stockMinimo,
+            objetivo: p.stockObjetivo,
+            comprar: p.cantidad,
+          })),
+          opciones: Object.fromEntries(Object.entries(mapa).map(([k, v]) => [k, Object.keys(v)])),
         }),
       },
     ],
@@ -147,14 +152,10 @@ async function explicarConOllama(recomendaciones, model, nivel, resumen) {
   if (!parsed) throw new Error('Respuesta no válida');
   const porId = new Map();
   paraModelo.forEach((p, i) => {
-    const consejo = limpiarExplicacion(parsed[claves[i]]);
-    if (consejo && !/\d/.test(consejo) && explicacionCoherente(consejo, p))
-      porId.set(p.id, consejo);
+    const clave = 'p' + i;
+    if (Object.hasOwn(mapa[clave], parsed[clave])) porId.set(p.id, mapa[clave][parsed[clave]]);
   });
-  const nota =
-    typeof parsed.nota === 'string' && !/\d/.test(parsed.nota)
-      ? limpiarExplicacion(parsed.nota)
-      : '';
+  const nota = Object.hasOwn(mapa.nota, parsed.nota) ? mapa.nota[parsed.nota] : '';
   return { porId, nota, modelo: typeof data.model === 'string' ? data.model : model };
 }
 

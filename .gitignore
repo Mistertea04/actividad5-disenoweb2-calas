@@ -25,3 +25,5 @@ dist-ssr
 
 .env
 .opencode/
+SKILL.md
+.vscode/extensions.json
